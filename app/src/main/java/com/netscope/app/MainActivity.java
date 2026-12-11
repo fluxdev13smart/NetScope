@@ -6,7 +6,6 @@ import android.app.Activity;
 import android.graphics.drawable.GradientDrawable;
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.graphics.drawable.GradientDrawable;
 import android.net.DhcpInfo;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;

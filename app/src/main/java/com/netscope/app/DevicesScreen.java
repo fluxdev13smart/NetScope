@@ -158,8 +158,11 @@ final class DevicesScreen extends Screen implements LanScanner.Listener {
         box.addView(picture, new LinearLayout.LayoutParams(Ui.dp(app, 56), Ui.dp(app, 56)));
         LinearLayout words = Ui.column(app);
         words.addView(Ui.strong(app, d.self ? title + "  (this phone)" : title, 15, Ui.TEXT));
-        String make = d.make();
-        words.addView(Ui.text(app, (make != null ? make : d.kind()) + (d.model != null ? " · " + d.model : ""), 13, Ui.SECOND), Ui.fill(app, 4));
+        List<String> facts = new ArrayList<>();
+        if (d.make() != null) facts.add(d.make());
+        if (d.model != null) facts.add(d.model);
+        if (!title.equals(d.kind())) facts.add(d.kind());
+        words.addView(Ui.text(app, facts.isEmpty() ? "Maker unknown" : String.join(" · ", facts), 13, Ui.SECOND), Ui.fill(app, 4));
         words.addView(Ui.text(app, d.ip + (d.mac != null ? " · " + d.mac : ""), 12, Ui.MUTED), Ui.fill(app, 4));
         LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -2, 1);
         wp.leftMargin = Ui.dp(app, 12);

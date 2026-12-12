@@ -3,10 +3,6 @@ package com.netscope.app;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RadialGradient;
-import android.graphics.Shader;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -19,19 +15,20 @@ public class MainActivity extends Activity {
     private FrameLayout pages;
     private TabBar tabs;
     private int current = -1;
+    private final java.util.ArrayDeque<Screen> stack = new java.util.ArrayDeque<>();
 
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
 
         FrameLayout root = new FrameLayout(this);
-        root.addView(new Backdrop(this), new FrameLayout.LayoutParams(-1, -1));
+        root.setBackgroundColor(Ui.BG);
 
         pages = new FrameLayout(this);
         root.addView(pages, new FrameLayout.LayoutParams(-1, -1));
 
         tabs = new TabBar(this, pages,
-            new String[]{"Home", "Devices", "Wi-Fi", "Radar", "Speed"},
+            new String[]{"Overview", "Devices", "Wi-Fi", "Bluetooth", "Speed"},
             new int[]{R.drawable.ic_home, R.drawable.ic_devices, R.drawable.ic_wifi,
                 R.drawable.ic_bluetooth, R.drawable.ic_gauge},
             this::show);
@@ -51,7 +48,32 @@ public class MainActivity extends Activity {
         show(state == null ? 0 : state.getInt("tab", 0));
     }
 
+    /** Slides a detail page in over the current tab. */
+    void open(Screen page) {
+        Screen top = stack.isEmpty() ? screens[current] : stack.peek();
+        top.hidden();
+        top.setVisibility(View.GONE);
+        stack.push(page);
+        page.setOnScrollChangeListener((v, x, y, ox, oy) -> tabs.invalidate());
+        pages.addView(page);
+        page.setTranslationX(Ui.dp(this, 48));
+        page.setAlpha(0);
+        page.animate().translationX(0).alpha(1).setDuration(260).start();
+        page.shown();
+    }
+
+    void back() {
+        if (stack.isEmpty()) return;
+        Screen page = stack.pop();
+        page.hidden();
+        pages.removeView(page);
+        Screen top = stack.isEmpty() ? screens[current] : stack.peek();
+        top.setVisibility(View.VISIBLE);
+        top.shown();
+    }
+
     void show(int index) {
+        while (!stack.isEmpty()) back();
         if (index == current) return;
         if (current >= 0) {
             screens[current].hidden();
@@ -107,13 +129,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (current >= 0) screens[current].shown();
+        if (current >= 0) (stack.isEmpty() ? screens[current] : stack.peek()).shown();
     }
 
     @Override
     protected void onStop() {
         super.onStop();
-        if (current >= 0) screens[current].hidden();
+        if (current >= 0) (stack.isEmpty() ? screens[current] : stack.peek()).hidden();
     }
 
     @Override
@@ -125,29 +147,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (current != 0) show(0);
+        if (!stack.isEmpty()) back();
+        else if (current != 0) show(0);
         else super.onBackPressed();
     }
 
-    /** Soft light behind the glass so the surfaces have something to catch. */
-    private static final class Backdrop extends View {
-        private final Paint a = new Paint(), b = new Paint();
-
-        Backdrop(Activity c) {
-            super(c);
-            setBackgroundColor(Ui.BG);
-        }
-
-        @Override
-        protected void onSizeChanged(int w, int h, int ow, int oh) {
-            a.setShader(new RadialGradient(w * .85f, h * .08f, w * .95f, 0x3A2F6F66, 0, Shader.TileMode.CLAMP));
-            b.setShader(new RadialGradient(w * .05f, h * .62f, w * .9f, 0x30334A72, 0, Shader.TileMode.CLAMP));
-        }
-
-        @Override
-        protected void onDraw(Canvas c) {
-            c.drawRect(0, 0, getWidth(), getHeight(), a);
-            c.drawRect(0, 0, getWidth(), getHeight(), b);
-        }
-    }
 }

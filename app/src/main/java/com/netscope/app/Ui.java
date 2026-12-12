@@ -10,9 +10,10 @@ import android.widget.*;
 
 /** Shared colours, type and building blocks. All spacing is on a 4dp grid. */
 final class Ui {
-    static final int BG = 0xFF0A0E14, TEXT = 0xFFF2F5F8, SECOND = 0xFFA9B4C0, MUTED = 0xFF6F7B89;
-    static final int ACCENT = 0xFF72E6B2, WARN = 0xFFE9C46A, BAD = 0xFFEE8B7B;
-    static final int HAIR = 0x17FFFFFF;
+    static final int BG = 0xFF0C0E12, CARD = 0xFF171A21, RAISED = 0xFF212630;
+    static final int TEXT = 0xFFF1F3F7, SECOND = 0xFFA3ACBA, MUTED = 0xFF6D7685;
+    static final int ACCENT = 0xFF4C9DFF, UP = 0xFFB58CFF, GOOD = 0xFF4FD18B, WARN = 0xFFF2BE5C, BAD = 0xFFF0766B;
+    static final int HAIR = 0x14FFFFFF;
 
     static int dp(Context c, float v) {
         return Math.round(v * c.getResources().getDisplayMetrics().density);
@@ -55,7 +56,7 @@ final class Ui {
 
     static LinearLayout card(Context c) {
         LinearLayout l = column(c);
-        l.setBackground(new Glass(c, 20));
+        l.setBackground(new Glass(c, 16));
         int p = dp(c, 20);
         l.setPadding(p, p, p, p);
         return l;
@@ -94,8 +95,8 @@ final class Ui {
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(c, 52));
         b.setPadding(dp(c, 20), 0, dp(c, 20), 0);
-        Glass g = new Glass(c, 16);
-        if (primary) g.solid(ACCENT);
+        Glass g = new Glass(c, 12);
+        g.solid(primary ? ACCENT : RAISED);
         b.setBackground(g);
         pressable(b);
         return b;
@@ -125,33 +126,29 @@ final class Ui {
             .setDuration(420).setInterpolator(new DecelerateInterpolator(2)).start();
     }
 
-    /** Frosted surface: soft fill with a light top edge. */
+    /** Flat rounded surface with a hairline edge. */
     static final class Glass extends Drawable {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF box = new RectF();
         private final float radius;
-        private Integer solid;
 
         Glass(Context c, float radiusDp) {
             radius = dp(c, radiusDp);
+            fill.setColor(CARD);
             edge.setStyle(Paint.Style.STROKE);
-            edge.setStrokeWidth(Math.max(1, dp(c, 1)));
+            edge.setStrokeWidth(Math.max(1, dp(c, 1) / 2));
+            edge.setColor(HAIR);
         }
 
         void solid(int color) {
-            solid = color;
+            fill.setColor(color);
         }
 
         @Override
         protected void onBoundsChange(Rect b) {
             box.set(b);
             box.inset(edge.getStrokeWidth() / 2, edge.getStrokeWidth() / 2);
-            fill.setShader(solid != null ? null : new LinearGradient(0, b.top, 0, b.bottom,
-                0x17FFFFFF, 0x0AFFFFFF, Shader.TileMode.CLAMP));
-            if (solid != null) fill.setColor(solid);
-            edge.setShader(new LinearGradient(0, b.top, 0, b.bottom,
-                new int[]{0x3DFFFFFF, 0x12FFFFFF, 0x1CFFFFFF}, null, Shader.TileMode.CLAMP));
         }
 
         @Override
@@ -175,5 +172,25 @@ final class Ui {
         public int getOpacity() {
             return PixelFormat.TRANSLUCENT;
         }
+    }
+
+    /** Rounded card with compact side padding for label and value rows. */
+    static LinearLayout table(Context c) {
+        LinearLayout l = card(c);
+        int p = dp(c, 16);
+        l.setPadding(p, dp(c, 4), p, dp(c, 4));
+        return l;
+    }
+
+    static TextView heading(Context c, String s) {
+        return strong(c, s, 17, TEXT);
+    }
+
+    static TextView chip(Context c, String label) {
+        TextView b = button(c, label, false);
+        b.setMinHeight(dp(c, 40));
+        b.setTextSize(13);
+        b.setPadding(dp(c, 12), 0, dp(c, 12), 0);
+        return b;
     }
 }

@@ -1,20 +1,23 @@
 package com.netscope.app;
 
-import android.view.View;
-import android.widget.LinearLayout;
-import android.widget.ProgressBar;
-import android.widget.TextView;
 import android.content.res.ColorStateList;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.View;
+import android.widget.*;
 
 import java.util.*;
 
 final class DevicesScreen extends Screen implements LanScanner.Listener {
     private final TextView count, scan, hint;
     private final ProgressBar bar;
-    private final LinearLayout list;
-    private final Map<String, View> rows = new HashMap<>();
-    private final Set<String> open = new HashSet<>();
+    private final LinearLayout list, filters;
+    private final EditText search;
+    private List<Device> devices = new ArrayList<>();
+    private final Set<String> animated = new HashSet<>();
+    private String filter = "All";
     private LanScanner scanner;
+    private Known known;
     private boolean started;
 
     DevicesScreen(MainActivity app) {
@@ -34,14 +37,39 @@ final class DevicesScreen extends Screen implements LanScanner.Listener {
         top.addView(scan, Ui.fill(app, 12));
         body.addView(top, Ui.fill(app, 20));
 
+        search = new EditText(app);
+        search.setHint("Search name, IP or maker");
+        search.setSingleLine(true);
+        search.setTextSize(14);
+        search.setTextColor(Ui.TEXT);
+        search.setHintTextColor(Ui.MUTED);
+        search.setBackground(new Ui.Glass(app, 12));
+        search.setPadding(Ui.dp(app, 16), 0, Ui.dp(app, 16), 0);
+        search.setMinHeight(Ui.dp(app, 48));
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            public void afterTextChanged(Editable e) {
+                render();
+            }
+        });
+        body.addView(search, Ui.fill(app, 12));
+
+        HorizontalScrollView sideways = new HorizontalScrollView(app);
+        sideways.setHorizontalScrollBarEnabled(false);
+        filters = Ui.row(app);
+        sideways.addView(filters);
+        body.addView(sideways, Ui.fill(app, 12));
+
         list = Ui.column(app);
         body.addView(list, Ui.fill(app, 4));
-        body.addView(Ui.text(app, "Some devices sleep or block probes, so the list can miss a few. Android does not let apps read other devices' MAC addresses.", 12, Ui.MUTED), Ui.fill(app, 16));
+        body.addView(Ui.text(app, "Sleeping devices can be missed. Android hides most MAC addresses from apps, so they show only when a device shares its own.", 12, Ui.MUTED), Ui.fill(app, 16));
     }
 
     @Override
     void shown() {
         if (!started) start();
+        else render();
     }
 
     void release() {
@@ -57,9 +85,10 @@ final class DevicesScreen extends Screen implements LanScanner.Listener {
         }
         release();
         started = true;
-        rows.clear();
-        list.removeAllViews();
-        count.setText("0");
+        known = new Known(app, net);
+        devices = new ArrayList<>();
+        animated.clear();
+        render();
         hint.setText("Scanning " + net.ip.substring(0, net.ip.lastIndexOf('.')) + ".x");
         scan.setText("Scanning…");
         scan.setEnabled(false);
@@ -73,72 +102,75 @@ final class DevicesScreen extends Screen implements LanScanner.Listener {
     }
 
     @Override
-    public void changed(List<LanScanner.Device> devices) {
-        // Copy what is shown while the scanner still holds its lock.
-        final List<String[]> data = new ArrayList<>();
-        final List<Integer> icons = new ArrayList<>();
-        for (LanScanner.Device d : devices) {
-            StringBuilder more = new StringBuilder("IP address  " + d.ip);
-            if (d.maker != null) more.append("\nMade by  ").append(d.maker);
-            if (d.model != null) more.append("\nModel  ").append(d.model);
-            if (!d.ports.isEmpty()) more.append("\nOpen ports  ").append(d.ports.toString().replaceAll("[\\[\\]]", ""));
-            if (!d.services.isEmpty()) more.append("\nServices  ").append(String.join(", ", d.services).replace("_", ""));
-            String title = d.name != null ? d.name : d.kind();
-            data.add(new String[]{d.ip, title, d.kind() + " · " + d.ip, more.toString()});
-            icons.add(d.icon());
-        }
-        post(() -> render(data, icons));
-    }
-
-    private void render(List<String[]> data, List<Integer> icons) {
-        count.setText(String.valueOf(data.size()));
-        for (int i = 0; i < data.size(); i++) {
-            String[] d = data.get(i);
-            View row = rows.get(d[0]);
-            boolean fresh = row == null;
-            if (fresh) {
-                row = newRow(d[0]);
-                rows.put(d[0], row);
-                list.addView(row, Math.min(i, list.getChildCount()), Ui.fill(app, 8));
-            }
-            LinearLayout box = (LinearLayout) row;
-            LinearLayout head = (LinearLayout) box.getChildAt(0);
-            ((android.widget.ImageView) head.getChildAt(0)).setImageResource(icons.get(i));
-            LinearLayout words = (LinearLayout) head.getChildAt(1);
-            ((TextView) words.getChildAt(0)).setText(d[1]);
-            ((TextView) words.getChildAt(1)).setText(d[2]);
-            ((TextView) box.getChildAt(1)).setText(d[3]);
-            if (fresh) Ui.enter(row, 0);
-        }
-    }
-
-    private View newRow(String ip) {
-        LinearLayout box = Ui.card(app);
-        int p = Ui.dp(app, 16);
-        box.setPadding(p, p, p, p);
-        LinearLayout head = Ui.row(app);
-        head.addView(Ui.icon(app, R.drawable.ic_chip, Ui.ACCENT), new LinearLayout.LayoutParams(Ui.dp(app, 24), Ui.dp(app, 24)));
-        LinearLayout words = Ui.column(app);
-        words.addView(Ui.strong(app, "", 15, Ui.TEXT));
-        words.addView(Ui.text(app, "", 13, Ui.SECOND), Ui.fill(app, 4));
-        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -2, 1);
-        wp.leftMargin = Ui.dp(app, 16);
-        head.addView(words, wp);
-        box.addView(head);
-        TextView more = Ui.text(app, "", 13, Ui.SECOND);
-        more.setVisibility(open.contains(ip) ? VISIBLE : GONE);
-        box.addView(more, Ui.fill(app, 12));
-        Ui.pressable(box);
-        box.setOnClickListener(v -> {
-            boolean show = more.getVisibility() != VISIBLE;
-            more.setVisibility(show ? VISIBLE : GONE);
-            if (show) {
-                open.add(ip);
-                Ui.enter(more, 0);
-            } else {
-                open.remove(ip);
-            }
+    public void changed(List<Device> found) {
+        post(() -> {
+            devices = found;
+            known.apply(devices);
+            render();
         });
+    }
+
+    private void render() {
+        count.setText(String.valueOf(devices.size()));
+        Map<String, Integer> kinds = new TreeMap<>();
+        int fresh = 0;
+        for (Device d : devices) {
+            kinds.merge(d.kind(), 1, Integer::sum);
+            if (d.isNew) fresh++;
+        }
+        filters.removeAllViews();
+        chip("All", devices.size());
+        if (fresh > 0) chip("New", fresh);
+        for (Map.Entry<String, Integer> e : kinds.entrySet()) chip(e.getKey(), e.getValue());
+
+        String q = search.getText().toString().trim().toLowerCase(Locale.ROOT);
+        list.removeAllViews();
+        for (Device d : devices) {
+            String nick = known == null ? null : known.nickname(d);
+            String title = nick != null ? nick : d.label();
+            if (!filter.equals("All") && !(filter.equals("New") ? d.isNew : d.kind().equals(filter))) continue;
+            if (!q.isEmpty() && !(title + " " + d.ip + " " + d.make() + " " + d.model + " " + d.mac).toLowerCase(Locale.ROOT).contains(q)) continue;
+            View row = row(d, title);
+            list.addView(row, Ui.fill(app, 8));
+            if (animated.add(d.ip)) Ui.enter(row, 0);
+        }
+    }
+
+    private void chip(String name, int n) {
+        TextView c = Ui.chip(app, name + "  " + n);
+        c.setTextColor(name.equals(filter) ? Ui.ACCENT : Ui.SECOND);
+        c.setOnClickListener(v -> {
+            filter = name;
+            render();
+        });
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+        p.rightMargin = Ui.dp(app, 8);
+        filters.addView(c, p);
+    }
+
+    private View row(Device d, String title) {
+        LinearLayout box = Ui.row(app);
+        box.setBackground(new Ui.Glass(app, 16));
+        int p = Ui.dp(app, 12);
+        box.setPadding(p, p, p, p);
+        ImageView picture = Art.view(app, d.kind());
+        if (d.icon != null) picture.setImageBitmap(d.icon);
+        box.addView(picture, new LinearLayout.LayoutParams(Ui.dp(app, 56), Ui.dp(app, 56)));
+        LinearLayout words = Ui.column(app);
+        words.addView(Ui.strong(app, d.self ? title + "  (this phone)" : title, 15, Ui.TEXT));
+        List<String> facts = new ArrayList<>();
+        if (d.make() != null) facts.add(d.make());
+        if (d.model != null) facts.add(d.model);
+        if (!title.equals(d.kind())) facts.add(d.kind());
+        words.addView(Ui.text(app, facts.isEmpty() ? "Maker unknown" : String.join(" · ", facts), 13, Ui.SECOND), Ui.fill(app, 4));
+        words.addView(Ui.text(app, d.ip + (d.mac != null ? " · " + d.mac : ""), 12, Ui.MUTED), Ui.fill(app, 4));
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -2, 1);
+        wp.leftMargin = Ui.dp(app, 12);
+        box.addView(words, wp);
+        if (d.isNew) box.addView(Ui.strong(app, "New", 12, Ui.WARN));
+        else if (d.pingMs >= 0 && !d.self) box.addView(Ui.text(app, Math.round(d.pingMs) + " ms", 12, d.pingMs < 50 ? Ui.GOOD : Ui.WARN));
+        Ui.pressable(box);
+        box.setOnClickListener(v -> app.open(new DeviceScreen(app, d, known)));
         return box;
     }
 
@@ -149,6 +181,9 @@ final class DevicesScreen extends Screen implements LanScanner.Listener {
             hint.setText("devices found · tap one for details");
             scan.setText("Scan again");
             scan.setEnabled(true);
+            known.apply(devices);
+            render();
+            known.remember(devices);
         });
     }
 }

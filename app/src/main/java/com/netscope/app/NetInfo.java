@@ -12,7 +12,8 @@ import java.net.InetAddress;
 /** A snapshot of the current Wi-Fi connection, read entirely on the phone. */
 final class NetInfo {
     boolean connected;
-    String ssid, ip, gateway, dns, mask, standard;
+    String ssid, bssid, ip, ipv6, gateway, dns, mask, standard, security;
+    int rxMbps, txMbps;
     int rssi = -127, linkMbps, frequency, prefix = 24;
 
     @SuppressWarnings("deprecation")
@@ -31,6 +32,8 @@ final class NetInfo {
                     n.ip = a.getAddress().getHostAddress();
                     n.prefix = a.getPrefixLength();
                     n.mask = mask(n.prefix);
+                } else if (!a.getAddress().isLinkLocalAddress()) {
+                    n.ipv6 = a.getAddress().getHostAddress();
                 }
             }
             for (RouteInfo r : lp.getRoutes()) {
@@ -54,6 +57,18 @@ final class NetInfo {
             n.frequency = i.getFrequency();
             String s = i.getSSID();
             if (s != null && !s.contains("unknown ssid") && !s.equals("0x")) n.ssid = s.replaceAll("^\"|\"$", "");
+            String b = i.getBSSID();
+            // Android returns a placeholder without location access.
+            if (b != null && !b.equals("02:00:00:00:00:00")) n.bssid = b.toUpperCase(java.util.Locale.ROOT);
+            if (Build.VERSION.SDK_INT >= 29) {
+                n.rxMbps = i.getRxLinkSpeedMbps();
+                n.txMbps = i.getTxLinkSpeedMbps();
+            }
+            if (Build.VERSION.SDK_INT >= 31) {
+                int k = i.getCurrentSecurityType();
+                n.security = k == 0 ? "Open" : k == 1 ? "WEP (weak)" : k == 2 ? "WPA/WPA2" : k == 4 ? "WPA3"
+                    : k == 6 ? "Enhanced open" : k == 3 || k == 5 || k == 9 ? "Enterprise" : null;
+            }
             if (Build.VERSION.SDK_INT >= 30) {
                 int t = i.getWifiStandard();
                 n.standard = t == 4 ? "Wi-Fi 4" : t == 5 ? "Wi-Fi 5" : t == 6 ? "Wi-Fi 6"

@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /** Latency, download and upload against Cloudflare's public speed test endpoints. */
 final class SpeedTest {
     interface Listener {
-        void ping(int ms);
+        void ping(int ms, int jitter);
         void speed(boolean upload, double mbps, float progress);
         void done(double down, double up, int ms, long bytes);
         void failed(String why);
@@ -42,7 +42,9 @@ final class SpeedTest {
             }
             Arrays.sort(times);
             int ping = (int) times[times.length / 2];
-            l.ping(ping);
+            long spread = 0;
+            for (long t : times) spread += Math.abs(t - ping);
+            l.ping(ping, (int) (spread / times.length));
             double down = measure(false, l);
             double up = measure(true, l);
             if (!cancelled) l.done(down, up, ping, used);

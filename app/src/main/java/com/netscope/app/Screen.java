@@ -24,6 +24,15 @@ abstract class Screen extends ScrollView {
         body.addView(subtitle, Ui.fill(app, 8));
     }
 
+    /** Pages opened on top of a tab start with a back control. */
+    void addBack() {
+        TextView back = Ui.chip(app, "Back");
+        back.setOnClickListener(v -> app.back());
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+        p.bottomMargin = Ui.dp(app, 16);
+        body.addView(back, 0, p);
+    }
+
     void shown() { }
 
     void hidden() { }

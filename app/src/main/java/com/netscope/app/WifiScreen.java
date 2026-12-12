@@ -162,7 +162,19 @@ final class WifiScreen extends Screen {
             head.addView(Ui.strong(app, r.level + " dBm", 14, NetInfo.color(r.level)));
             box.addView(head);
             box.addView(Ui.text(app, "Channel " + NetInfo.channel(r.frequency) + " · " + width(r) + " MHz · " + security(r.capabilities), 13, Ui.SECOND), Ui.fill(app, 8));
-            box.addView(Ui.text(app, "Router address " + r.BSSID, 12, Ui.MUTED), Ui.fill(app, 4));
+            String maker = Oui.maker(app, r.BSSID);
+            android.widget.ProgressBar strength = new android.widget.ProgressBar(app, null, android.R.attr.progressBarStyleHorizontal);
+            strength.setProgress(Math.round(NetInfo.strength(r.level) * 100));
+            strength.setProgressTintList(android.content.res.ColorStateList.valueOf(NetInfo.color(r.level)));
+            box.addView(strength, Ui.fill(app, 8));
+            String standard = null;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                int t = r.getWifiStandard();
+                standard = t == 4 ? "Wi-Fi 4" : t == 5 ? "Wi-Fi 5" : t == 6 ? "Wi-Fi 6" : t == 8 ? "Wi-Fi 7" : null;
+            }
+            double metres = Math.pow(10, (27.55 - 20 * Math.log10(r.frequency) - r.level) / 20.0);
+            box.addView(Ui.text(app, (maker != null ? "Router by " + maker : "Router maker unknown") + (standard != null ? " · " + standard : ""), 13, Ui.SECOND), Ui.fill(app, 8));
+            box.addView(Ui.text(app, r.BSSID + " · " + r.frequency + " MHz · roughly " + Math.max(1, Math.round(metres)) + " m in open air", 12, Ui.MUTED), Ui.fill(app, 4));
             list.addView(box, Ui.fill(app, 8));
         }
         graph.set(band, humps);

@@ -11,13 +11,27 @@ import java.util.Locale;
 
 final class SpeedScreen extends Screen implements SpeedTest.Listener {
     private final DialView dial;
-    private final TextView down, up, ping, go, history;
+    private final TextView down, up, ping, jitter, go, history, via;
+    private final GraphView graph;
+    private final android.widget.ImageView logo;
     private final SharedPreferences prefs;
     private volatile SpeedTest test;
 
     SpeedScreen(MainActivity app) {
         super(app, "Speed test", "Download, upload and ping");
         prefs = app.getSharedPreferences("speed", Context.MODE_PRIVATE);
+
+        LinearLayout who = Ui.row(app);
+        who.setBackground(new Ui.Glass(app, 16));
+        int pad = Ui.dp(app, 12);
+        who.setPadding(pad, pad, pad, pad);
+        logo = new android.widget.ImageView(app);
+        who.addView(logo, new LinearLayout.LayoutParams(Ui.dp(app, 40), Ui.dp(app, 40)));
+        via = Ui.strong(app, "", 15, Ui.TEXT);
+        LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(0, -2, 1);
+        vp.leftMargin = Ui.dp(app, 12);
+        who.addView(via, vp);
+        body.addView(who, Ui.fill(app, 20));
 
         LinearLayout card = Ui.card(app);
         dial = new DialView(app);
@@ -27,8 +41,11 @@ final class SpeedScreen extends Screen implements SpeedTest.Listener {
         down = stat(stats, "Download, Mbps");
         up = stat(stats, "Upload, Mbps");
         ping = stat(stats, "Ping, ms");
+        jitter = stat(stats, "Jitter, ms");
         card.addView(stats, Ui.fill(app, 12));
-        body.addView(card, Ui.fill(app, 20));
+        graph = new GraphView(app, "Mbps", 0, 10);
+        card.addView(graph, Ui.fill(app, 16));
+        body.addView(card, Ui.fill(app, 12));
 
         go = Ui.button(app, "Start test", true);
         go.setOnClickListener(v -> toggle());
@@ -41,6 +58,16 @@ final class SpeedScreen extends Screen implements SpeedTest.Listener {
         past.addView(history, Ui.fill(app, 12));
         body.addView(past, Ui.fill(app, 16));
         showHistory();
+    }
+
+    @Override
+    void shown() {
+        android.graphics.Bitmap image = Provider.logo(app);
+        logo.setImageBitmap(image);
+        if (image == null) logo.setImageDrawable(new Art("router"));
+        NetInfo n = NetInfo.read(app);
+        String isp = Provider.saved(app).getString("name", null);
+        via.setText((n.connected ? "Over Wi-Fi" : "Over mobile data") + (isp != null && n.connected ? " · " + isp : ""));
     }
 
     private TextView stat(LinearLayout parent, String label) {
@@ -65,6 +92,8 @@ final class SpeedScreen extends Screen implements SpeedTest.Listener {
         down.setText("–");
         up.setText("–");
         ping.setText("–");
+        jitter.setText("–");
+        graph.clear();
         go.setText("Stop");
         dial.set(0, "0", "Mbps", "Checking ping", Ui.ACCENT);
         dial.busy(true);
@@ -103,8 +132,11 @@ final class SpeedScreen extends Screen implements SpeedTest.Listener {
     }
 
     @Override
-    public void ping(int ms) {
-        ui(() -> ping.setText(String.valueOf(ms)));
+    public void ping(int ms, int j) {
+        ui(() -> {
+            ping.setText(String.valueOf(ms));
+            jitter.setText(String.valueOf(j));
+        });
     }
 
     @Override
@@ -112,6 +144,8 @@ final class SpeedScreen extends Screen implements SpeedTest.Listener {
         ui(() -> {
             dial.set(level(mbps), number(mbps), "Mbps", upload ? "Uploading" : "Downloading", Ui.ACCENT);
             (upload ? up : down).setText(number(mbps));
+            if (upload) graph.addSecond((float) mbps);
+            else graph.add((float) mbps);
         });
     }
 

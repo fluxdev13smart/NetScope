@@ -5,7 +5,7 @@ import android.graphics.*;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
-import android.view.animation.OvershootInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.*;
 
 /** Floating bar that blurs the page behind it (Android 12+) with a sliding selection pill. */
@@ -31,7 +31,9 @@ final class TabBar extends FrameLayout {
         setClipToOutline(true);
 
         pill = new View(c);
-        pill.setBackground(new Ui.Glass(c, 22));
+        Ui.Glass chosen = new Ui.Glass(c, 22);
+        chosen.solid(Ui.RAISED);
+        pill.setBackground(chosen);
         addView(pill, new LayoutParams(0, -1));
 
         items = Ui.row(c);
@@ -77,7 +79,7 @@ final class TabBar extends FrameLayout {
         }
         float x = slot * selected + inset;
         if (animate) {
-            pill.animate().translationX(x).setDuration(420).setInterpolator(new OvershootInterpolator(.9f)).start();
+            pill.animate().translationX(x).setDuration(420).setInterpolator(new DecelerateInterpolator(2)).start();
         } else {
             pill.setTranslationX(x);
         }
@@ -107,9 +109,9 @@ final class TabBar extends FrameLayout {
             behind.draw(rc);
             node.endRecording();
             canvas.drawRenderNode(node);
-            tint.setColor(0xA6121822);
+            tint.setColor(0xCC171A21);
         } else {
-            tint.setColor(0xF2121822);
+            tint.setColor(0xF5171A21);
         }
         canvas.drawPaint(tint);
         canvas.restore();

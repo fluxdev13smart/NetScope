@@ -1,26 +1,25 @@
 # NetScope
 
-A native Android app for seeing what is on your network. Plain Java, no third-party libraries.
+A native Android network toolkit. Plain Java, no third-party libraries.
 
-## Screens
-- **Home:** Wi-Fi name, signal, channel, IP addresses, and your internet provider on request.
-- **Devices:** finds devices on your local network (ping, port probes, mDNS, UPnP, NetBIOS).
-- **Wi-Fi analyzer:** nearby networks, channel graph and the least crowded channel.
-- **Bluetooth radar:** nearby devices with a rough distance estimate.
-- **Speed test:** download, upload and ping, with the last five results.
+## Features
+- **Overview:** live signal and latency graphs, Wi-Fi and address details, internet provider with logo.
+- **Devices:** make, model, type, system guess, ping, open ports, search, filters, nicknames and new-device flags.
+- **Wi-Fi analyzer:** channel graph, least crowded channel, security, standard and router maker per network.
+- **Bluetooth:** radar, device type, maker, services and rough distance.
+- **Speed test:** live graph, ping, jitter and history.
+- **Tools:** ping, port scan, traceroute, DNS lookup, Wake-on-LAN.
 
 ## Privacy
-No analytics, ads or accounts. The internet is contacted only when you tap:
-- **Find my provider** asks `ipwho.is`, which sees your public IP address.
+No analytics, ads or accounts. The internet is contacted only when you ask:
+- **Find my provider** asks `ipwho.is`, then downloads the icon from the provider's own website.
 - **Start test** exchanges data with `speed.cloudflare.com`.
-
-Device discovery stays on your local network.
+- **Also ping the internet** and the tools contact the address shown or typed.
 
 ## Limits
-- Android does not give apps other devices' MAC addresses.
-- Wi-Fi names and network scans need location permission and location turned on.
-- Devices that sleep or block probes may not appear.
-- Bluetooth distance is an estimate from signal strength.
+- Android hides most MAC addresses from apps. They appear only when a device shares its own.
+- Make, model and system are read from what devices announce, and can be missing or wrong.
+- Wi-Fi names and scans need location permission and location turned on.
 
-## Build
-Open in Android Studio (SDK 35), or let GitHub Actions build `app-debug.apk`.
+## Credits
+Maker names come from the IEEE OUI registry via the `oui-data` package (licence in `app/src/main/assets`).

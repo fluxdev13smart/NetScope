@@ -14,7 +14,9 @@ import java.util.*;
 @SuppressLint("MissingPermission") // Every path checks allowed() first.
 final class RadarScreen extends Screen {
     private static final class Seen {
-        String name, maker, type;
+        String name, maker, type, services;
+        int tx = 127;
+        long at;
         int rssi;
         boolean paired;
 
@@ -49,6 +51,18 @@ final class RadarScreen extends Screen {
                 maker = maker(record.getManufacturerSpecificData().keyAt(0));
             }
             found(r.getDevice(), r.getRssi(), name, maker);
+            Seen s = seen.get(r.getDevice().getAddress());
+            if (s != null && record != null) {
+                if (record.getTxPowerLevel() > -128 && record.getTxPowerLevel() < 127) s.tx = record.getTxPowerLevel();
+                if (record.getServiceUuids() != null) {
+                    Set<String> names = new TreeSet<>();
+                    for (android.os.ParcelUuid u : record.getServiceUuids()) {
+                        String n = service((int) (u.getUuid().getMostSignificantBits() >>> 32));
+                        if (n != null) names.add(n);
+                    }
+                    if (!names.isEmpty()) s.services = String.join(", ", names);
+                }
+            }
         }
     };
 
@@ -162,6 +176,23 @@ final class RadarScreen extends Screen {
         s.rssi = s.rssi == -127 ? rssi : Math.round(s.rssi * .7f + rssi * .3f);
         if (name != null) s.name = name;
         if (maker != null) s.maker = maker;
+        s.at = System.currentTimeMillis();
+    }
+
+    /** Standard Bluetooth service numbers. */
+    private static String service(int id) {
+        switch (id) {
+            case 0x180D: return "Heart rate";
+            case 0x180F: return "Battery";
+            case 0x1812: return "Input device";
+            case 0x181A: return "Environment sensor";
+            case 0x1826: return "Fitness machine";
+            case 0x110B: return "Audio";
+            case 0xFE2C: return "Fast Pair";
+            case 0xFD5A: return "SmartTag";
+            case 0xFEED: return "Tile tracker";
+            default: return null;
+        }
     }
 
     private static String type(BluetoothClass c) {
@@ -210,14 +241,25 @@ final class RadarScreen extends Screen {
             LinearLayout head = Ui.row(app);
             head.addView(Ui.strong(app, s.name != null ? s.name : "Unnamed device", 15, Ui.TEXT), new LinearLayout.LayoutParams(0, -2, 1));
             head.addView(Ui.strong(app, near ? String.format(Locale.US, "~%.1f m", s.metres()) : "Not in range", 14, near ? NetInfo.color(s.rssi) : Ui.MUTED));
-            box.addView(head);
+            LinearLayout words = Ui.column(app);
+            words.addView(head);
             List<String> facts = new ArrayList<>();
             if (s.maker != null) facts.add(s.maker);
             if (s.type != null) facts.add(s.type);
             if (s.paired) facts.add("Paired");
             if (near) facts.add(s.rssi + " dBm");
-            box.addView(Ui.text(app, String.join(" · ", facts), 13, Ui.SECOND), Ui.fill(app, 8));
-            box.addView(Ui.text(app, e.getKey(), 12, Ui.MUTED), Ui.fill(app, 4));
+            words.addView(Ui.text(app, String.join(" · ", facts), 13, Ui.SECOND), Ui.fill(app, 8));
+            if (s.services != null) words.addView(Ui.text(app, s.services, 13, Ui.SECOND), Ui.fill(app, 4));
+            words.addView(Ui.text(app, e.getKey() + (s.tx != 127 ? " · sends at " + s.tx + " dBm" : ""), 12, Ui.MUTED), Ui.fill(app, 4));
+            String look = (s.name + " " + s.type + " " + s.services).toLowerCase(Locale.ROOT);
+            String kind = look.matches(".*(watch|band|heart).*") ? "watch" : look.matches(".*(buds|pods|headphone|wh-|audio).*") ? "headphones"
+                : look.matches(".*(tag|tile|tracker).*") ? "tag" : look.contains("tv") ? "tv" : s.type != null ? s.type : "device";
+            LinearLayout line = Ui.row(app);
+            line.addView(Art.view(app, kind), new LinearLayout.LayoutParams(Ui.dp(app, 48), Ui.dp(app, 48)));
+            LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -2, 1);
+            wp.leftMargin = Ui.dp(app, 12);
+            line.addView(words, wp);
+            box.addView(line);
             list.addView(box, Ui.fill(app, 8));
         }
         radar.set(blips);
